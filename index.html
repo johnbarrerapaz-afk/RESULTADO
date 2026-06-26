@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marcador en Vivo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  /* ── OVERLAY (lo que ve la audiencia) ── */
+  .scoreboard {
+    background: linear-gradient(135deg, #0a1628 0%, #0f1f3d 100%);
+    border-radius: 14px;
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    position: relative;
+    overflow: hidden;
+    min-width: 380px;
+    margin-bottom: 32px;
+  }
+  .scoreboard::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: #e53e3e;
+  }
+  .team-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 100px;
+  }
+  .team-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #cbd5e0;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .team-score {
+    font-size: 56px;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .center-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #e53e3e;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .live-dot {
+    width: 7px; height: 7px;
+    background: #e53e3e;
+    border-radius: 50%;
+    animation: blink 1.2s infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+  .match-time {
+    font-size: 26px;
+    font-weight: 700;
+    color: #facc15;
+    font-variant-numeric: tabular-nums;
+  }
+  .match-period {
+    font-size: 11px;
+    color: #718096;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .vs-divider {
+    font-size: 13px;
+    color: #4a5568;
+    font-weight: 600;
+  }
+
+  /* ── PANEL DE CONTROL ── */
+  .panel {
+    background: #1a202c;
+    border-radius: 14px;
+    padding: 24px;
+    width: 100%;
+    max-width: 480px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .panel h2 {
+    font-size: 13px;
+    color: #718096;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    font-weight: 600;
+  }
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .ctrl-group { display: flex; flex-direction: column; gap: 8px; }
+  .ctrl-label {
+    font-size: 11px;
+    color: #718096;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .team-input {
+    width: 100%;
+    background: #2d3748;
+    border: 1px solid #4a5568;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 14px;
+    padding: 8px 12px;
+    outline: none;
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .team-input:focus { border-color: #e53e3e; }
+  .score-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .score-btn {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    border: 1px solid #4a5568;
+    background: #2d3748;
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background 0.1s;
+    flex-shrink: 0;
+  }
+  .score-btn:hover { background: #4a5568; }
+  .score-num {
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    min-width: 36px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .time-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .min-input {
+    width: 70px;
+    background: #2d3748;
+    border: 1px solid #4a5568;
+    border-radius: 8px;
+    color: #facc15;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 8px 10px;
+    outline: none;
+    text-align: center;
+  }
+  .min-input:focus { border-color: #facc15; }
+  .period-select {
+    background: #2d3748;
+    border: 1px solid #4a5568;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    cursor: pointer;
+  }
+  .period-select:focus { border-color: #e53e3e; }
+  .btn-reset {
+    background: #e53e3e;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .btn-reset:hover { background: #c53030; }
+  .sep {
+    border: none;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    margin: 16px 0;
+  }
+  .tip {
+    font-size: 12px;
+    color: #4a5568;
+    line-height: 1.6;
+    margin-top: 16px;
+  }
+  .tip strong { color: #718096; }
+</style>
+</head>
+<body>
+
+<!-- MARCADOR (overlay visual) -->
+<div class="scoreboard">
+  <div class="team-block">
+    <span class="team-name" id="disp-home">LOCAL</span>
+    <span class="team-score" id="disp-score-home">0</span>
+  </div>
+  <div class="center-block">
+    <span class="live-badge"><span class="live-dot"></span>En vivo</span>
+    <span class="match-time" id="disp-time">0'</span>
+    <span class="match-period" id="disp-period">1er Tiempo</span>
+  </div>
+  <div class="team-block">
+    <span class="team-name" id="disp-away">VISITA</span>
+    <span class="team-score" id="disp-score-away">0</span>
+  </div>
+</div>
+
+<!-- PANEL DE CONTROL -->
+<div class="panel">
+  <h2>Panel de control</h2>
+
+  <div class="grid2">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Equipo local</span>
+      <input class="team-input" id="inp-home" maxlength="10" value="LOCAL" oninput="update()">
+      <div class="score-row">
+        <button class="score-btn" onclick="changeScore('home',-1)">−</button>
+        <span class="score-num" id="sc-home">0</span>
+        <button class="score-btn" onclick="changeScore('home',1)">+</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Equipo visita</span>
+      <input class="team-input" id="inp-away" maxlength="10" value="VISITA" oninput="update()">
+      <div class="score-row">
+        <button class="score-btn" onclick="changeScore('away',-1)">−</button>
+        <span class="score-num" id="sc-away">0</span>
+        <button class="score-btn" onclick="changeScore('away',1)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <hr class="sep">
+
+  <div class="ctrl-label" style="margin-bottom:8px">Tiempo y período</div>
+  <div class="time-row">
+    <input class="min-input" id="inp-min" type="number" min="0" max="120" value="0" oninput="update()">
+    <span style="color:#718096;font-size:13px">min</span>
+    <select class="period-select" id="inp-period" onchange="update()">
+      <option>1er Tiempo</option>
+      <option>2do Tiempo</option>
+      <option>Tiempo Extra</option>
+      <option>Penales</option>
+      <option>Final</option>
+    </select>
+  </div>
+
+  <hr class="sep">
+  <button class="btn-reset" onclick="resetAll()">Reiniciar marcador</button>
+
+  <p class="tip">
+    <strong>Cómo usar en TikTok Studio:</strong><br>
+    Sube este archivo a GitHub Pages → en TikTok Studio agrega una fuente "Navegador" con la URL pública → ajusta tamaño y posición sobre tu cámara.
+  </p>
+</div>
+
+<script>
+  var scores = { home: 0, away: 0 };
+
+  function changeScore(team, delta) {
+    scores[team] = Math.max(0, scores[team] + delta);
+    document.getElementById('sc-' + team).textContent = scores[team];
+    update();
+  }
+
+  function update() {
+    var home = (document.getElementById('inp-home').value || 'LOCAL').toUpperCase();
+    var away = (document.getElementById('inp-away').value || 'VISITA').toUpperCase();
+    var min  = document.getElementById('inp-min').value || '0';
+    var period = document.getElementById('inp-period').value;
+
+    document.getElementById('disp-home').textContent = home;
+    document.getElementById('disp-away').textContent = away;
+    document.getElementById('disp-score-home').textContent = scores.home;
+    document.getElementById('disp-score-away').textContent = scores.away;
+    document.getElementById('disp-time').textContent = min + "'";
+    document.getElementById('disp-period').textContent = period;
+  }
+
+  function resetAll() {
+    scores = { home: 0, away: 0 };
+    document.getElementById('sc-home').textContent = 0;
+    document.getElementById('sc-away').textContent = 0;
+    document.getElementById('inp-min').value = 0;
+    document.getElementById('inp-period').selectedIndex = 0;
+    document.getElementById('inp-home').value = 'LOCAL';
+    document.getElementById('inp-away').value = 'VISITA';
+    update();
+  }
+</script>
+</body>
+</html>
